@@ -10,6 +10,10 @@ A maintenance release. The app works as in 0.5.2.
 
 - Removed dependencies that R2Dock no longer uses: `directories` from the app, `tracing` from the keychain code, and the unused `aws-config` and `zeroize` workspace entries. The app now builds from fewer crates.
 
+### Security
+
+- Updated cookie to 0.18.3 (RUSTSEC-2026-0594, used by Tauri) and url to 2.5.9 (RUSTSEC-2026-0592).
+
 ## [0.5.2] - 2026-11-01
 
 Fixes the problems found in two weeks of activity logs from 0.5.0 and 0.5.1 on Windows (about 2,000 rows).
