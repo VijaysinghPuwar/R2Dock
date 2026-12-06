@@ -30,7 +30,6 @@ tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 
 chrono.workspace = true
-directories.workspace = true
 parking_lot.workspace = true
 secrecy.workspace = true
 serde.workspace = true
