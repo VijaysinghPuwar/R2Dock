@@ -12,12 +12,11 @@ members = [
 ]
 
 [workspace.package]
-version = "0.5.2"
+version = "0.5.3"
 edition = "2024"
 license = "MIT"
 rust-version = "1.94"
 repository = "https://github.com/VijaysinghPuwar/R2Dock"
-authors = ["R2Dock contributors"]
 
 [workspace.dependencies]
 r2dock-core = { path = "crates/r2dock-core" }
@@ -26,14 +25,12 @@ r2dock-r2 = { path = "crates/r2dock-r2" }
 r2dock-transfer = { path = "crates/r2dock-transfer" }
 r2dock-media = { path = "crates/r2dock-media" }
 
-aws-config = { version = "1", default-features = false, features = ["behavior-version-latest", "rt-tokio", "default-https-client"] }
 aws-sdk-s3 = { version = "1", default-features = false, features = ["behavior-version-latest", "rt-tokio", "default-https-client"] }
 aws-smithy-types = { version = "1", features = ["rt-tokio"] }
 aws-smithy-runtime-api = "1"
 base64 = "0.22"
 bytes = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde", "std"] }
-directories = "6"
 fs4 = { version = "0.13", features = ["sync"] }
 hex = "0.4"
 md-5 = "0.10"
@@ -52,7 +49,6 @@ ts-rs = { version = "12", features = ["serde-compat", "no-serde-warnings", "uuid
 unicode-normalization = "0.1"
 uuid = { version = "1", features = ["v4", "serde"] }
 walkdir = "2"
-zeroize = "1"
 
 proptest = "1"
 

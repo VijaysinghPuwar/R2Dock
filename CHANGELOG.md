@@ -2,6 +2,14 @@
 
 All notable changes are listed here. The format follows Keep a Changelog, and the project uses Semantic Versioning.
 
+## [0.5.3] - 2026-12-06
+
+A maintenance release. The app works as in 0.5.2.
+
+### Changed
+
+- Removed dependencies that R2Dock no longer uses: `directories` from the app, `tracing` from the keychain code, and the unused `aws-config` and `zeroize` workspace entries. The app now builds from fewer crates.
+
 ## [0.5.2] - 2026-11-01
 
 Fixes the problems found in two weeks of activity logs from 0.5.0 and 0.5.1 on Windows (about 2,000 rows).

@@ -17,3 +17,6 @@ bytes = "1"
 hyper-util = { version = "0.1", features = ["server-auto", "server-graceful", "tokio", "http1", "http2"] }
 tokio = { workspace = true, features = ["net", "rt-multi-thread", "macros", "io-util", "time"] }
 tempfile.workspace = true
+
+# Test-only helpers: opt out of the workspace lints (they forbid unwrap/expect/panic).
+[lints]
