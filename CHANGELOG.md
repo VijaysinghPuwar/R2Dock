@@ -20,6 +20,7 @@ All notable changes are listed here. The format follows Keep a Changelog, and th
 ### Security
 
 - The interface no longer has the unused Tauri path, app version, and window focus permissions. The path permission let page scripts look up absolute folder paths, such as the home folder.
+- Updated serde_json to 1.0.157 (RUSTSEC-2026-0649, RUSTSEC-2026-0650, RUSTSEC-2026-0659) and aws-sdk-s3 to 1.137.0, which brings aws-smithy-json 0.62.7 (RUSTSEC-2026-0661) and lru 0.16.4 (RUSTSEC-2026-0002). Also moved off yanked or unsound releases of serde, rustix (RUSTSEC-2026-0486), pin-project-lite, clipboard-win, and async-executor.
 
 ## [0.5.3] - 2026-12-06
 
