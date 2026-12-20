@@ -190,8 +190,8 @@ export function TransfersSection() {
         <NumberSetting
           label="Upload in parts for files larger than"
           unit="MB"
-          min={5}
-          max={5000}
+          min={16}
+          max={4096}
           value={prefs.multipartThresholdMib}
           onCommit={(multipartThresholdMib) => update({ multipartThresholdMib })}
         />
@@ -244,7 +244,7 @@ export function SecuritySection() {
         label="Typed confirmation for deleting more than"
         unit="objects or any folder"
         min={1}
-        max={100000}
+        max={10000}
         value={prefs.typedConfirmThreshold}
         onCommit={(typedConfirmThreshold) => update({ typedConfirmThreshold })}
       />
@@ -339,7 +339,10 @@ export function AboutSection() {
           {info.version && <p className="secondary num">Version {info.version}</p>}
         </div>
       </div>
-      <p>R2Dock collects no telemetry. It connects only to Cloudflare R2.</p>
+      <p>
+        R2Dock collects no telemetry. It connects to Cloudflare R2, to the Cloudflare API only if you add an API
+        token, and to GitHub only to download the compression tools.
+      </p>
       <div className="row">
         <Button size="sm" icon={<ExternalLink size={14} />} onClick={() => open(SOURCE_URL)}>
           Source code

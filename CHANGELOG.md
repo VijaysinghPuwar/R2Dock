@@ -2,6 +2,25 @@
 
 All notable changes are listed here. The format follows Keep a Changelog, and the project uses Semantic Versioning.
 
+## [Unreleased]
+
+### Fixed
+
+- Deleting a folder whose name is empty (keys such as `/backups/x`) asked to type an empty phrase, so it needed no typing. Such a delete now asks for `delete N`.
+- A single file queued behind a folder of more than 256 files waited until most of the folder had started. Now it starts in the next free slot, as with smaller folders.
+- A pause or cancel made after an encode finished, while the compressed copy was being checked, was lost and the file uploaded anyway. It is now honored.
+- Videos with chapter markers (for example from HandBrake) were skipped with "Has tracks that would be lost". The chapter track is not content; chapters are kept with `-map_chapters`, as for audio.
+- Move to... on whole-bucket search results refused the bucket root (or the folder being browsed) as "already in this folder", even when the files were somewhere else.
+- Removing the active connection, from Settings or from the "Keys not found in keychain" screen, left its bucket open, so the next connection showed a bucket of the same name, and back and forward still led to the old one.
+- Reset all settings now goes back to the downloaded compression tools at once when an FFmpeg from the system was picked, instead of at the next start.
+- A folder with more than 1,000,000 objects said "R2 sent an unexpected response. Try again." It now says the selection is too large, and does not offer a retry.
+- The upload-in-parts and typed-confirmation settings accepted values outside the range the app uses (16 to 4,096 MB and up to 10,000), which then changed silently after saving.
+- The About section said R2Dock connects only to Cloudflare R2. It also connects to the Cloudflare API when an API token is added and to GitHub to download the compression tools.
+
+### Security
+
+- The interface no longer has the unused Tauri path, app version, and window focus permissions. The path permission let page scripts look up absolute folder paths, such as the home folder.
+
 ## [0.5.3] - 2026-12-06
 
 A maintenance release. The app works as in 0.5.2.

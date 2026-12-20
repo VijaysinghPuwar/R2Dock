@@ -11,6 +11,7 @@ import { asAppError } from "../../lib/errors";
 import { qk } from "../../app/queries";
 import { useNavStore } from "../../app/navStore";
 import { useUiStore } from "../../app/uiStore";
+import { forgetLocation } from "./useSwitchConnection";
 
 /** True after `delayMs` of `active` being true. Avoids flashing skeletons. */
 export function useDelayed(active: boolean, delayMs = 150): boolean {
@@ -117,6 +118,7 @@ export function ErrorView({ error, connection, bucket, onRetry }: ErrorViewProps
               try {
                 await connectionRemove(connection.id);
                 setConfirmRemove(false);
+                forgetLocation("buckets");
                 await client.invalidateQueries({ queryKey: qk.connections });
               } catch (e) {
                 toast.danger(errorMessage(e));

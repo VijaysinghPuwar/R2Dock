@@ -13,7 +13,7 @@ use crate::video::probe::{StreamInfo, StreamKind, VideoProbe};
 
 /// Data track tags that hold nothing the compressed copy must carry:
 /// timecode, Apple camera metadata, and the QuickTime chapter track.
-const NOT_CONTENT: [&str; 4] = ["tmcd", "mebx", "Core Media Metadata", "text"];
+pub(crate) const NOT_CONTENT: [&str; 4] = ["tmcd", "mebx", "Core Media Metadata", "text"];
 
 /// Whether an audio-only file holds only what the audio path keeps: one
 /// audio track, plus cover art and chapters.

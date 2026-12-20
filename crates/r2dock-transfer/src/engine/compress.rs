@@ -390,11 +390,30 @@ async fn compress_job(
         control: control.clone(),
     };
     if let End::Upload = compress(&inner, id, &control, spec, media).await {
-        clear_control(&inner, id, &control);
-        super::Hooks(inner.clone()).checkpoint(id);
-        // The result (copy, or why there is none) is kept for a restart,
-        // so an hour-long encode is not run again to reach the same answer.
-        inner.save_intent(id);
+        hand_to_upload(&inner, id, &control);
+    }
+}
+
+/// After a compression run that ends in an upload: honor a pause or cancel
+/// that came after the encode finished (while the copy was probed and
+/// hashed), else put the job back at the front of the upload queue.
+pub(super) fn hand_to_upload(inner: &Arc<Inner>, id: JobId, control: &Arc<RunControl>) {
+    // Release the control first, then read it: a request made before this
+    // point is seen below.
+    clear_control(inner, id, control);
+    let stop = control.stop();
+    if stop == Stop::Cancel {
+        // Deletes the copy and forgets the result.
+        inner.finish(id, JobState::Cancelled, None);
+        return;
+    }
+    super::Hooks(inner.clone()).checkpoint(id);
+    // The result (copy, or why there is none) is kept for a restart, so an
+    // hour-long encode is not run again to reach the same answer.
+    inner.save_intent(id);
+    if stop == Stop::Pause {
+        inner.set_state(id, JobState::Paused, None);
+    } else {
         inner.requeue_front(id);
     }
 }

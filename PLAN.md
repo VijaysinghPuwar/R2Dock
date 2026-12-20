@@ -1,7 +1,7 @@
 # R2Dock Technical Plan
 
 Version: 0.1
-Status: Version 0.4.0 implements Phases 1 to 5 plus the CSV activity log and audio and video compression (see section 17.1 for what is done and what remains). Items still marked **[Verify]** have not been checked against a real R2 bucket.
+Status: Version 0.5.3 implements Phases 1 to 5 plus the CSV activity log, audio and video compression, and public links by source (see section 17.1 for what is done and what remains). Items still marked **[Verify]** have not been checked against a real R2 bucket.
 
 > The product name is R2Dock (decided 2026-10-17). The name should still live in one place in code (app config and a constants module).
 
@@ -651,7 +651,7 @@ Downloads:
 | Activity log | Crafted object or file name runs a formula when the CSV is opened in a spreadsheet | Formula prefixes (`=`, `+`, `-`, `@`, tab, carriage return) neutralized with `'`; RFC 4180 quoting; names hashed by default | Low |
 | Media compression | Malicious media file attacks FFmpeg or the probe | FFmpeg runs as a separate process with a fixed argument array, `file:` inputs and `-protocol_whitelist file`, below-normal priority on Windows, a 2 minute watchdog, and kill-on-exit; outputs only in R2Dock's work folder; the original is opened without following symlinks and checked before and after encoding; Symphonia (pure Rust) probes in-process | An FFmpeg vulnerability could still run code as the user while a file is compressed. Compression is off by default |
 | Media compression | Tampered or replaced FFmpeg download | Pinned HTTPS URL on this repository's own release, redirects only to GitHub hosts, SHA-256 checked before unpacking and for each binary after unpacking, binaries re-hashed when their size or modification time changes, symlinks and edited records refused; R2Dock never runs `ffmpeg` from `PATH` unless the user picks it | A compromised GitHub account could publish new assets, but the app only accepts the sums compiled into it |
-| Supply chain | Malicious dependency | Lockfiles, `cargo deny`, `cargo audit`, `npm audit`, minimal deps, Dependabot review | Not eliminated |
+| Supply chain | Malicious dependency | Lockfiles, `cargo audit` and `npm audit` in CI, minimal deps | Not eliminated |
 
 Out of scope: a fully compromised OS or user account, physical attackers with an unlocked session, and Cloudflare-side compromise.
 
@@ -894,7 +894,7 @@ r2dock/
 
 MVP = Phases 0 to 7 with items marked M. "Should have" items may slip to v1.1 without blocking release.
 
-### 17.1 Implementation status (0.4.0)
+### 17.1 Implementation status (0.5.3)
 
 | Phase | Status |
 |---|---|
@@ -904,10 +904,11 @@ MVP = Phases 0 to 7 with items marked M. "Should have" items may slip to v1.1 wi
 | 3 Browser | Done: buckets, prefix navigation, pagination, virtualization, sorting, list/grid, details, prefix search, empty and error states. |
 | 4 Transfers | Done: single and multipart upload, resumable downloads, drag and drop, conflict policies, pause/resume/cancel/retry, history, restart journal. |
 | 5 Management | Done: new folder, delete with tokens and typed confirmation, rename and move with partial failure reports, copy key, public URL, image/text/audio previews, favorites, size calculation. |
+| 0.5.0 Public links | Done: each file's public link by source (Public URL, custom domain, r2.dev), with an optional Cloudflare API token for custom domains and r2.dev. |
 | 0.4.0 Video compression | Done: AV1 (default) or H.264 video compression, plan steps 6 and 7. See [docs/plans/media-compression.md](docs/plans/media-compression.md) and [docs/benchmarks/2026-10-17-video-encoders.md](docs/benchmarks/2026-10-17-video-encoders.md). |
 | 0.3.0 Audio compression | Done: optional audio compression before upload, plan steps 1 to 5. See [docs/plans/media-compression.md](docs/plans/media-compression.md). |
 | 0.2.0 Logs | Done: CSV activity log, Settings > Advanced > Logs (locations, Open folder, Copy path, Change, Reset to default, export by date range), Help menu entry on macOS and in the shortcut sheet, "Open activity log" in error details. See [docs/plans/logs-and-csv.md](docs/plans/logs-and-csv.md). |
-| 6 Hardening | Not started: benchmarks, accessibility audit, usability tests, soak tests. |
+| 6 Hardening | Partly done: stress, video encoder, and compression benchmarks in [docs/benchmarks](docs/benchmarks). Accessibility audit, usability tests, and soak tests are not done. |
 | 7 Packaging | Partly done: unsigned installers built by CI. Code signing, notarization, and the updater are not done. |
 
 Known edge cases in 0.1.0 (documented, not yet closed):
@@ -1036,7 +1037,7 @@ Key test cases (expected results in brackets):
 
 Stress scenarios: thousands of objects per folder, hundreds of queued transfers, large media files (10 to 50 GB), throttled and lossy networks, sudden disconnects, repeated app restarts during multipart uploads, multipart uploads failing at random parts.
 
-No test results are claimed in this plan. None have been run.
+This section lists what to test; it does not record results. Stress and benchmark results are in [docs/benchmarks](docs/benchmarks).
 
 ---
 

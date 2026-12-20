@@ -305,3 +305,120 @@ async fn a_retried_job_finished_while_it_is_saved_is_not_kept() {
         "a finished job was saved after it finished"
     );
 }
+
+/// A single file queued behind a folder far larger than one scheduling pass
+/// takes the next free slot instead of waiting for the folder.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_single_file_is_not_starved_by_a_large_folder() {
+    let data = tempfile::tempdir().unwrap();
+    let mut config = EngineConfig::new(data.path().to_path_buf());
+    config.concurrency = 1;
+    let engine = Engine::start(Arc::new(Pending), config);
+    let folder = crate::model::GroupInfo {
+        id: Uuid::new_v4(),
+        label: "big folder".into(),
+    };
+    let specs = (0..1_000).map(|i| download(data.path(), i)).collect();
+    let folder_ids = engine.enqueue(specs, Some(folder));
+    let single = engine.enqueue(vec![download(data.path(), 1_000)], None)[0];
+    // The folder holds the only slot; the single file waits.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(state(&engine, single), JobState::Queued);
+
+    // A slot frees: it goes to the single file, not the folder's next job.
+    engine.set_concurrency(2);
+    let mut started = false;
+    for _ in 0..200 {
+        if state(&engine, single).is_active() {
+            started = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(
+        started,
+        "the single file is still {:?}",
+        state(&engine, single)
+    );
+    let running = folder_ids
+        .iter()
+        .filter(|id| state(&engine, **id).is_active())
+        .count();
+    assert_eq!(running, 1, "the folder keeps its one slot");
+}
+
+/// A pause or cancel that arrives after the encode finished, while the copy
+/// is still being checked, is honored instead of the job going back to the
+/// upload queue as if nothing happened.
+#[tokio::test(flavor = "multi_thread")]
+async fn stop_after_the_encode_is_honored() {
+    use crate::ctx::RunControl;
+    use crate::model::{CompressionResult, UploadSpec};
+
+    let data = tempfile::tempdir().unwrap();
+    let engine = Engine::start(
+        Arc::new(Pending),
+        EngineConfig::new(data.path().to_path_buf()),
+    );
+    let compressing = |dir: &std::path::Path, control: &Arc<RunControl>| {
+        let copy = copy_of(dir);
+        let spec = JobSpec::Upload(UploadSpec {
+            connection: Uuid::nil(),
+            bucket: "bkt".into(),
+            key: "talk.mp3".into(),
+            local: copy.temp.clone(),
+            size: 10,
+            policy: ConflictPolicy::Replace,
+            identity: None,
+            compression: None,
+            compressed: Some(CompressionResult::Compressed(copy.clone())),
+        });
+        let id = Uuid::new_v4();
+        let mut jobs = engine.inner.jobs.lock();
+        let mut snap = engine.inner.new_snapshot(id, &spec, None);
+        snap.state = JobState::Compressing;
+        jobs.order.push(id);
+        jobs.map.insert(
+            id,
+            super::Entry {
+                snap,
+                spec,
+                resume: Arc::new(parking_lot::Mutex::new(crate::ctx::ResumeState::None)),
+                counter: Arc::new(crate::progress::Counter::default()),
+                control: Some(control.clone()),
+                meter: None,
+                started: None,
+                last_sent: 0,
+                seq: 0,
+            },
+        );
+        (id, copy.temp)
+    };
+
+    // Cancel: the job ends cancelled and the copy is deleted.
+    let dir = tempfile::tempdir().unwrap();
+    let control = Arc::new(RunControl::new());
+    let (id, copy) = compressing(dir.path(), &control);
+    control.request_cancel();
+    super::compress::hand_to_upload(&engine.inner, id, &control);
+    assert_eq!(state(&engine, id), JobState::Cancelled);
+    assert!(!copy.exists(), "a cancelled job's copy is deleted");
+
+    // Pause: the job is paused, out of the queue, and keeps its copy.
+    let dir = tempfile::tempdir().unwrap();
+    let control = Arc::new(RunControl::new());
+    let (id, copy) = compressing(dir.path(), &control);
+    control.request_pause(true);
+    super::compress::hand_to_upload(&engine.inner, id, &control);
+    assert_eq!(state(&engine, id), JobState::Paused);
+    assert!(!engine.inner.jobs.lock().queue.contains(&id));
+    assert!(copy.is_file(), "a paused job keeps its copy for the resume");
+
+    // No request: back to the upload queue.
+    let dir = tempfile::tempdir().unwrap();
+    let control = Arc::new(RunControl::new());
+    let (id, _copy) = compressing(dir.path(), &control);
+    super::compress::hand_to_upload(&engine.inner, id, &control);
+    let now = state(&engine, id);
+    assert!(now == JobState::Queued || now.is_active(), "{now:?}");
+}

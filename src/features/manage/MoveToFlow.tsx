@@ -26,8 +26,11 @@ export function normalizeDest(input: string): string {
   return v.endsWith("/") ? v : `${v}/`;
 }
 
-export function destError(dest: string, req: Pick<MoveToRequest, "prefixes" | "fromPrefix">): string | null {
-  if (dest === req.fromPrefix) return "The items are already in this folder.";
+export function destError(dest: string, req: Pick<MoveToRequest, "keys" | "prefixes">): string | null {
+  // Judged by each item's own folder, not the folder being browsed: search
+  // results can come from anywhere in the bucket.
+  const items = [...req.keys, ...req.prefixes];
+  if (items.length > 0 && items.every((k) => parentPrefix(k) === dest)) return "The items are already in this folder.";
   if (req.prefixes.some((p) => dest.startsWith(p))) return "A folder cannot be moved into itself.";
   if (dest.split("/").some((seg, i, arr) => seg === ".." || (seg === "." && i < arr.length - 1))) return "Use a plain folder path.";
   return null;

@@ -39,6 +39,9 @@ pub enum R2Error {
     },
     #[error("request could not be built")]
     Construction,
+    /// A selection holds more objects than one operation may handle.
+    #[error("too many objects for one operation")]
+    TooManyObjects,
     #[error("cancelled")]
     Cancelled,
 }
@@ -176,6 +179,10 @@ impl R2Error {
             ),
             Self::Service { .. } => (ErrorCode::ServerError, "R2 could not complete the request."),
             Self::Construction => (ErrorCode::Internal, "The request could not be prepared."),
+            Self::TooManyObjects => (
+                ErrorCode::InvalidInput,
+                "Too many files for one operation (more than 1,000,000). Select a smaller folder.",
+            ),
             Self::Cancelled => (ErrorCode::Cancelled, "Cancelled."),
         };
         let mut app = AppError::new(code, message).retryable(self.is_retryable());
@@ -276,6 +283,16 @@ mod tests {
         );
         assert!(!R2Error::AccessDenied { detail: None }.is_retryable());
         assert!(R2Error::SignatureMismatch { detail: None }.is_auth_failure());
+    }
+
+    #[test]
+    fn too_many_objects_is_final_and_plain() {
+        let err = R2Error::TooManyObjects;
+        assert!(!err.is_retryable());
+        let app = err.to_app_error();
+        assert_eq!(app.code, ErrorCode::InvalidInput);
+        assert!(!app.retryable);
+        assert!(app.message.contains("1,000,000"));
     }
 
     #[test]

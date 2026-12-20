@@ -71,9 +71,7 @@ pub async fn collect_objects(
             })
             .await?;
         if too_many {
-            return Err(R2Error::Protocol {
-                detail: "too many objects".to_string(),
-            });
+            return Err(R2Error::TooManyObjects);
         }
     }
     Ok(found

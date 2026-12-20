@@ -23,7 +23,7 @@ export interface RenameRequest extends OpContext {
 export interface MoveToRequest extends OpContext {
   keys: string[];
   prefixes: string[];
-  /** Folder the items currently live in. */
+  /** Folder the picker opens in (the folder being browsed). */
   fromPrefix: string;
 }
 

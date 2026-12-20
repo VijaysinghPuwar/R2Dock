@@ -34,13 +34,18 @@ fn check_sources(keys: &[String], prefixes: &[String]) -> CmdResult<()> {
     Ok(())
 }
 
-/// The phrase a user types to confirm a delete.
+/// The phrase a user types to confirm a delete: the folder's name for one
+/// folder, else `delete N`. A folder whose name is empty or blank (keys
+/// such as `/backups/x` or `a//x`) also gets `delete N`, so the phrase
+/// always needs typing.
 pub fn typed_phrase(keys: &[String], prefixes: &[String], count: u64) -> String {
     if keys.is_empty() && prefixes.len() == 1 {
-        base_name(&prefixes[0]).to_string()
-    } else {
-        format!("delete {count}")
+        let name = base_name(&prefixes[0]);
+        if !name.trim().is_empty() {
+            return name.to_string();
+        }
     }
+    format!("delete {count}")
 }
 
 async fn delete_preview_inner(
@@ -327,6 +332,10 @@ mod tests {
             typed_phrase(&["x".into(), "y".into()], &[], 60),
             "delete 60"
         );
+        // A folder with an empty or blank name never gets an empty phrase.
+        assert_eq!(typed_phrase(&[], &["/".into()], 3), "delete 3");
+        assert_eq!(typed_phrase(&[], &["a//".into()], 4), "delete 4");
+        assert_eq!(typed_phrase(&[], &["a/ /".into()], 5), "delete 5");
     }
 
     #[test]

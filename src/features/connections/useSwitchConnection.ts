@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { connectionSetActive, errorMessage } from "../../ipc/commands";
 import { qk } from "../../app/queries";
-import { useNavStore } from "../../app/navStore";
+import { useNavStore, type View } from "../../app/navStore";
 import { toast } from "../../components/toastStore";
 import { useBrowserStore } from "../browser/browserStore";
 
@@ -12,10 +12,19 @@ export function useSwitchConnection() {
     try {
       await connectionSetActive(id);
       await client.invalidateQueries({ queryKey: qk.connections });
-      useBrowserStore.getState().resetForLocation();
-      useNavStore.getState().reset("buckets");
+      forgetLocation("buckets");
     } catch (e) {
       toast.danger(errorMessage(e));
     }
   };
+}
+
+/**
+ * Drop the open bucket, selection, and back/forward history, then show
+ * `view`. Used when the active connection changes or is removed, so a
+ * bucket of one account never opens under another account.
+ */
+export function forgetLocation(view: View) {
+  useBrowserStore.getState().resetForLocation();
+  useNavStore.getState().reset(view);
 }

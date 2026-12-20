@@ -13,6 +13,7 @@ import type { ConnectionSummary } from "../../ipc/bindings/ConnectionSummary";
 import type { ConnectionStatus } from "../../ipc/bindings/ConnectionStatus";
 import type { Jurisdiction } from "../../ipc/bindings/Jurisdiction";
 import { formatAgo } from "../../lib/format";
+import { forgetLocation } from "../connections/useSwitchConnection";
 
 const STATUS: Record<ConnectionStatus, { tone: "success" | "warning" | "muted"; label: string }> = {
   online: { tone: "success", label: "Online" },
@@ -101,6 +102,8 @@ function ConnectionCard({ connection, isActive }: { connection: ConnectionSummar
     try {
       await connectionRemove(connection.id);
       setRemoveOpen(false);
+      // Its buckets must not stay open, or in back/forward, under the next connection.
+      if (connection.active) forgetLocation("settings");
       toast.success(`Removed ${connection.name}.`);
       await client.invalidateQueries({ queryKey: qk.connections });
     } catch (e) {

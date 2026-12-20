@@ -328,12 +328,18 @@ pub async fn settings_reset(
     state: State<'_, AppState>,
     log: State<'_, crate::LogHandle>,
 ) -> CmdResult<SettingsView> {
+    let had_system_ffmpeg = state.settings.read().ffmpeg_path.is_some();
     let result = state
         .update_settings(|s| *s = SettingsFile::default())
         .await
         .map(|_| ());
     if result.is_ok() {
         apply(&state, log.0.as_ref());
+        // The reset forgets a picked FFmpeg; go back to the downloaded tools
+        // now instead of at the next launch.
+        if had_system_ffmpeg {
+            state.compression.refresh(&state).await;
+        }
     }
     state.activity.start_action("settings_reset").end(&result);
     result?;

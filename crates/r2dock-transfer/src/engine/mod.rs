@@ -603,10 +603,6 @@ impl Inner {
         {
             let mut guard = self.jobs.lock();
             let Jobs { map, queue, .. } = &mut *guard;
-            queue.retain(|id| {
-                map.get(id)
-                    .is_some_and(|e| e.snap.state == JobState::Queued)
-            });
             let mut active = 0usize;
             let mut per_group: HashMap<Option<Uuid>, usize> = HashMap::new();
             let mut busy: HashSet<(Uuid, String, String)> = HashSet::new();
@@ -623,37 +619,72 @@ impl Inner {
                     ));
                 }
             }
+            // One pass over the queue: drop jobs that are no longer queued,
+            // and note each group's first jobs that can start now (as many
+            // as there are free slots). Later jobs of a group cost one
+            // lookup, so a huge folder does not slow the picks below.
+            let free = limit.saturating_sub(active);
+            let mut candidates: Vec<(usize, JobId, Option<Uuid>)> = Vec::new();
+            let mut noted: HashMap<Option<Uuid>, usize> = HashMap::new();
+            // A folder's jobs sit next to each other in the queue: remember
+            // the last group whose notes are full and skip its jobs cheaply.
+            let mut full: Option<Option<Uuid>> = None;
+            let mut position = 0usize;
+            queue.retain(|id| {
+                let Some(e) = map.get(id) else { return false };
+                if e.snap.state != JobState::Queued {
+                    return false;
+                }
+                let here = position;
+                position += 1;
+                if free > 0 {
+                    let g = e.snap.group.as_ref().map(|g| g.id);
+                    if full == Some(g) {
+                        return true;
+                    }
+                    let n = noted.entry(g).or_default();
+                    if *n < free && can_start(e, &busy) {
+                        *n += 1;
+                        candidates.push((here, *id, g));
+                    }
+                    if *n >= free {
+                        full = Some(g);
+                    }
+                }
+                true
+            });
             while active < limit {
-                // Look at the first jobs that can upload now; prefer the
-                // group with the fewest running jobs. Jobs waiting for the
-                // encoder are passed over without counting, so a long line
-                // of them never keeps idle upload slots from other files.
-                let pick = queue
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, id)| {
-                        map.get(id).is_some_and(|e| {
-                            let compressing =
-                                matches!(&e.spec, JobSpec::Upload(u) if u.needs_compression());
-                            !compressing
-                                && (e.snap.direction == Direction::Download
-                                    || !busy.contains(&(
-                                        e.snap.connection_id,
-                                        e.snap.bucket.clone(),
-                                        e.spec.key().to_string(),
-                                    )))
+                // Start the oldest job of the group with the fewest running
+                // jobs, so a single file queued behind a large folder takes
+                // the next free slot. Jobs waiting for the encoder are passed
+                // over, so a long line of them never keeps idle upload slots
+                // from other files.
+                let pick = loop {
+                    let best = candidates
+                        .iter()
+                        .enumerate()
+                        .min_by_key(|(_, (index, _, g))| {
+                            (per_group.get(g).copied().unwrap_or(0), *index)
                         })
-                    })
-                    .take(256)
-                    .min_by_key(|(i, id)| {
-                        let g = map
-                            .get(id)
-                            .and_then(|e| e.snap.group.as_ref().map(|g| g.id));
-                        (per_group.get(&g).copied().unwrap_or(0), *i)
-                    })
-                    .map(|(i, id)| (i, *id));
+                        .map(|(c, (index, id, _))| (c, *index, *id));
+                    let Some((c, index, id)) = best else {
+                        // Nothing noted is left; look at the whole queue.
+                        break first_startable(map, queue, &busy, &per_group);
+                    };
+                    if map.get(&id).is_some_and(|e| can_start(e, &busy)) {
+                        break Some((index, id));
+                    }
+                    // An upload to the same key started in this round.
+                    candidates.remove(c);
+                };
                 let Some((index, id)) = pick else { break };
                 queue.remove(index);
+                candidates.retain(|c| c.1 != id);
+                for c in &mut candidates {
+                    if c.0 > index {
+                        c.0 -= 1;
+                    }
+                }
                 let Some(e) = map.get_mut(&id) else { continue };
                 e.snap.state = JobState::Preparing;
                 e.snap.error = None;
@@ -916,6 +947,48 @@ impl Inner {
         let history = self.history.clone();
         tokio::task::spawn_blocking(move || history.append(&entry));
     }
+}
+
+/// Whether a queued job can take an upload slot now: it is not waiting for
+/// the encoder, and no upload to the same key is running.
+fn can_start(e: &Entry, busy: &HashSet<(Uuid, String, String)>) -> bool {
+    let compressing = matches!(&e.spec, JobSpec::Upload(u) if u.needs_compression());
+    !compressing
+        && (e.snap.direction == Direction::Download
+            || !busy.contains(&(
+                e.snap.connection_id,
+                e.snap.bucket.clone(),
+                e.spec.key().to_string(),
+            )))
+}
+
+/// The queue position and id of the oldest job that can start now in the
+/// group with the fewest running jobs. Scans the whole queue.
+fn first_startable(
+    map: &HashMap<JobId, Entry>,
+    queue: &VecDeque<JobId>,
+    busy: &HashSet<(Uuid, String, String)>,
+    per_group: &HashMap<Option<Uuid>, usize>,
+) -> Option<(usize, JobId)> {
+    let mut seen: HashSet<Option<Uuid>> = HashSet::new();
+    let mut best: Option<(usize, usize, JobId)> = None;
+    for (i, id) in queue.iter().enumerate() {
+        let Some(e) = map.get(id) else { continue };
+        let g = e.snap.group.as_ref().map(|g| g.id);
+        if seen.contains(&g) || !can_start(e, busy) {
+            continue;
+        }
+        seen.insert(g);
+        let running = per_group.get(&g).copied().unwrap_or(0);
+        if best.is_none_or(|(r, _, _)| running < r) {
+            best = Some((running, i, *id));
+            if running == 0 {
+                // Nothing later can beat an idle group.
+                break;
+            }
+        }
+    }
+    best.map(|(_, i, id)| (i, id))
 }
 
 /// Hooks given to running jobs.

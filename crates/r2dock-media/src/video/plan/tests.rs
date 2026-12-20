@@ -190,6 +190,10 @@ fn keeps_what_matters() {
     tmcd.tag = "tmcd".into();
     p.streams.push(mebx);
     p.streams.push(tmcd);
+    // The QuickTime chapter track: chapters are copied with -map_chapters.
+    let mut chapters = stream(8, StreamKind::Data, "bin_data");
+    chapters.tag = "text".into();
+    p.streams.push(chapters);
     // A second audio track (commentary, mono AAC at 64 kbps) is copied.
     let mut a2 = stream(4, StreamKind::Audio, "aac");
     a2.channels = 1;

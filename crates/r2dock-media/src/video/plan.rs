@@ -120,8 +120,6 @@ pub struct VideoTarget {
 /// Text subtitle codecs that convert to `mov_text`. Any other subtitle
 /// (image subtitles, TTML, anything unknown) keeps the original.
 const TEXT_SUBTITLES: [&str; 6] = ["mov_text", "subrip", "ass", "ssa", "webvtt", "text"];
-/// Data tracks that can be dropped safely (timecode, Apple metadata).
-const HARMLESS_DATA: [&str; 3] = ["tmcd", "mebx", "Core Media Metadata"];
 /// Codecs already as efficient as H.264 or better.
 const EFFICIENT: [&str; 4] = ["hevc", "av1", "vp9", "vvc"];
 
@@ -202,7 +200,9 @@ pub fn plan_video(
     for s in &probe.streams {
         let unsupported = match s.kind {
             StreamKind::Subtitle => !TEXT_SUBTITLES.contains(&s.codec.as_str()),
-            StreamKind::Data => !HARMLESS_DATA.contains(&s.tag.as_str()),
+            // Timecode, Apple metadata, and the QuickTime chapter track are
+            // dropped safely; chapters are copied with `-map_chapters`.
+            StreamKind::Data => !crate::streams::NOT_CONTENT.contains(&s.tag.as_str()),
             StreamKind::Attachment | StreamKind::Other => true,
             _ => false,
         };
