@@ -35,10 +35,14 @@ R2Dock is a free, open source app for Windows, macOS, and Linux. It connects str
 
 ## Video
 
-<a href="https://www.youtube.com/watch?v=oJ4qlC_x6K0"><img src="https://i.ytimg.com/vi/oJ4qlC_x6K0/maxresdefault.jpg" width="640" alt="Play Resumable Uploads to Cloudflare R2 with Rust and Tauri on YouTube (15 minutes)"></a>
+<div align="center">
+
+<a href="https://www.youtube.com/watch?v=oJ4qlC_x6K0"><img src="docs/videos/resumable-uploads.jpg" width="800" alt="Play Resumable Uploads to Cloudflare R2 with Rust and Tauri on YouTube (15:00)"></a>
 
 **[Resumable Uploads to Cloudflare R2 with Rust & Tauri](https://www.youtube.com/watch?v=oJ4qlC_x6K0)**<br>
-<sub>System design walkthrough · 15 min · 13 chapters</sub>
+<sub>System design walkthrough · 15 min · 13 chapters · plays on YouTube</sub>
+
+</div>
 
 An upload stops at 93% when the Wi-Fi drops. The video follows how R2Dock picks it up again after you close and reopen the app: how the file is split into parts, how uploads share slots, how saved progress is checked against what R2 received, and how recovery is tested on a local S3 server.
 
